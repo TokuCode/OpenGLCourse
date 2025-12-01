@@ -23,13 +23,15 @@ class Mesh {
         std::vector<Vertex>       vertices;
         std::vector<unsigned int> indices;
         std::vector<Texture>      textures;
+        unsigned int instancing;
 
-        Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, std::vector<Texture> textures)
+        Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, std::vector<Texture> textures, unsigned int instancing = 1, unsigned int instanceVBO = 0)
         {
             this->vertices = vertices;
             this->indices = indices;
             this->textures = textures;
 
+			setupInstancing(instancing, instanceVBO);
             setupMesh();
         }
 
@@ -48,18 +50,33 @@ class Mesh {
                     number = std::to_string(specularNr++);
 
                 shader.Activate();
-                shader.setInt(("material." + name + number).c_str(), i);
+                shader.setInt(("material." + name).c_str(), i);
                 glBindTexture(GL_TEXTURE_2D, textures[i].ID);
             }
             glActiveTexture(GL_TEXTURE0);
 
             glBindVertexArray(VAO);
-            glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_INT, 0);
+
+            if (instancing == 1)
+            {
+                glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_INT, 0);
+            }
+            else 
+            {
+                glDrawElementsInstanced(GL_TRIANGLES, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_INT, 0, instancing);
+            }
+
             glBindVertexArray(0);
         }
     private:
         //  render data
-        unsigned int VAO, VBO, EBO;
+        unsigned int VAO, VBO, EBO, instanceVBO;
+
+        void setupInstancing(unsigned int instancing, unsigned int instanceVBO)
+        {
+			this->instancing = instancing;
+            this->instanceVBO = instanceVBO;
+        }
 
         void setupMesh()
         {
@@ -86,6 +103,27 @@ class Mesh {
             glEnableVertexAttribArray(2);
             glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)offsetof(Vertex, TexCoords));
 
+            if (instancing != 1)
+            {
+				glBindBuffer(GL_ARRAY_BUFFER, instanceVBO);
+
+                glEnableVertexAttribArray(3);
+                glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, sizeof(glm::mat4), (void*)0);
+                glEnableVertexAttribArray(4);
+                glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(glm::mat4), (void*)(sizeof(glm::vec4)));
+                glEnableVertexAttribArray(5);
+                glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, sizeof(glm::mat4), (void*)(2 * sizeof(glm::vec4)));
+                glEnableVertexAttribArray(6);
+                glVertexAttribPointer(6, 4, GL_FLOAT, GL_FALSE, sizeof(glm::mat4), (void*)(3 * sizeof(glm::vec4)));
+
+				glVertexAttribDivisor(3, 1);
+				glVertexAttribDivisor(4, 1);
+				glVertexAttribDivisor(5, 1);
+				glVertexAttribDivisor(6, 1);
+            }
+
             glBindVertexArray(0);
+			glBindBuffer(GL_ARRAY_BUFFER, 0);
+			glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         }
 }; 

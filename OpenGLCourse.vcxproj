@@ -152,6 +152,7 @@
     <None Include="resources\shaders\edgedetection.frag" />
     <None Include="resources\shaders\explode.geom" />
     <None Include="resources\shaders\grayscale.frag" />
+    <None Include="resources\shaders\instancing.vert" />
     <None Include="resources\shaders\invert.frag" />
     <None Include="resources\shaders\normalvisualization.frag" />
     <None Include="resources\shaders\normalvisualization.geom" />

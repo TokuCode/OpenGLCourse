@@ -21,8 +21,9 @@
 class Model 
 {
     public:
-        Model(const char *path)
+        Model(const char *path, unsigned int instancing = 1, std::vector<glm::mat4> instanceMatrix = {})
         {
+			setupInstancing(instancing, instanceMatrix);
             loadModel(path);
         }
         void Draw(Shader &shader)
@@ -35,6 +36,10 @@ class Model
         std::vector<Mesh> meshes;
         std::string directory;
         std::vector<Texture> textures_loaded;
+
+        //instancing data
+        unsigned int instancing, instanceVBO;
+		std::vector<glm::mat4> instanceMatrix;
 
         void loadModel(std::string path)
         {
@@ -52,6 +57,19 @@ class Model
             // process ASSIMP's root node recursively
             processNode(scene->mRootNode, scene);
         }
+
+        void setupInstancing(unsigned int instancing, std::vector<glm::mat4> instanceMatrices)
+        {
+			this->instancing = instancing;
+			this->instanceMatrix = instanceMatrices;
+
+            if(instancing != 1)
+            { 
+                glGenBuffers(1, &instanceVBO);
+                glBindBuffer(GL_ARRAY_BUFFER, instanceVBO);
+                glBufferData(GL_ARRAY_BUFFER, instanceMatrix.size() * sizeof(glm::mat4), &instanceMatrix[0], GL_STATIC_DRAW);
+            }
+		}
 
         void processNode(aiNode *node, const aiScene *scene)
         {
@@ -123,7 +141,7 @@ class Model
                 textures.insert(textures.end(), specularMaps.begin(), specularMaps.end());
             }
 
-            return Mesh(vertices, indices, textures);
+            return Mesh(vertices, indices, textures, instancing, instanceVBO);
         }
 
         std::vector<Texture> loadMaterialTextures(aiMaterial *mat, aiTextureType type, std::string typeName)

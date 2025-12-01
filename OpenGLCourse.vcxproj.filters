@@ -109,5 +109,8 @@
     <None Include="resources\shaders\normalvisualization.vert">
       <Filter>Resource Files</Filter>
     </None>
+    <None Include="resources\shaders\instancing.vert">
+      <Filter>Resource Files</Filter>
+    </None>
   </ItemGroup>
 </Project>

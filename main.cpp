@@ -29,7 +29,7 @@ unsigned int CURR_WIDTH = SCR_WIDTH;
 unsigned int CURR_HEIGHT = SCR_HEIGHT;
 
 // camera
-Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
+Camera camera(glm::vec3(0.0f, 0.0f, 150.0f));
 float lastX = SCR_WIDTH / 2.0f;
 float lastY = SCR_HEIGHT / 2.0f;
 bool firstMouse = true;
@@ -57,6 +57,11 @@ std::vector<glm::vec3> windows
     glm::vec3(-0.3f, 0.0f, -7.3f),
     glm::vec3(0.5f, 0.0f, -6.6f)
 };
+
+unsigned int instances = 100000;
+std::vector<glm::mat4> instancesModelMatrices;
+float radius = 150.0;
+float offset = 25.0f;
 
 int main(void)
 {
@@ -103,22 +108,26 @@ int main(void)
 	std::string texturesFolder = resourcesFolder + "textures\\";
 	std::string cubemapsFolder = resourcesFolder + "cubemaps\\";
     std::string modelPath = resourcesFolder + "models\\backpack\\backpack.obj";
+    std::string jupiterModelPath = resourcesFolder + "models\\planet\\planet.obj";
+    std::string asteroidModelPath = resourcesFolder + "models\\rocks\\rock_001.obj";
 	std::string transparentTexturePath = texturesFolder + "window.png";
 
     //Building and compiling our shader program
-    Shader modelShader((shadersFolder + "default.vert").c_str(), (shadersFolder + "refractions.frag").c_str(), (shadersFolder + "explode.geom").c_str());
+    Shader modelShader((shadersFolder + "default.vert").c_str(), (shadersFolder + "default.frag").c_str());
     Shader postprocessShader((shadersFolder + "postprocess.vert").c_str(), (shadersFolder + "postprocess.frag").c_str());
 	Shader transparentShader((shadersFolder + "transparent.vert").c_str(), (shadersFolder + "transparent.frag").c_str());
 	Shader skyboxShader((shadersFolder + "skybox.vert").c_str(), (shadersFolder + "skybox.frag").c_str());
     Shader normalVisualizationShader((shadersFolder + "normalvisualization.vert").c_str(), (shadersFolder + "normalvisualization.frag").c_str(), (shadersFolder + "normalvisualization.geom").c_str());
+	Shader asteroidShader((shadersFolder + "instancing.vert").c_str(), (shadersFolder + "default.frag").c_str());
 
     //Loading models
-    Model defaultModel(modelPath.c_str());
+    Model defaultModel(jupiterModelPath.c_str());
 
 	//Loading textures
 	Texture transparentTexture(transparentTexturePath.c_str(), "diffuse", 0, true);
 
 	//Loading skybox
+    /*
     Skybox skybox(
         (cubemapsFolder + "Storforsen3\\posx.jpg").c_str(),
         (cubemapsFolder + "Storforsen3\\negx.jpg").c_str(),
@@ -128,19 +137,57 @@ int main(void)
         (cubemapsFolder + "Storforsen3\\negz.jpg").c_str(),
         4
     );
+    */
+    Skybox skybox(
+        (cubemapsFolder + "Galaxy\\right.png").c_str(),
+        (cubemapsFolder + "Galaxy\\left.png").c_str(),
+        (cubemapsFolder + "Galaxy\\top.png").c_str(),
+        (cubemapsFolder + "Galaxy\\bottom.png").c_str(),
+        (cubemapsFolder + "Galaxy\\front.png").c_str(),
+        (cubemapsFolder + "Galaxy\\back.png").c_str(),
+        4
+    );
+
+    srand(static_cast<unsigned int>(glfwGetTime())); // initialize random seed
+    for (unsigned int i = 0; i < instances; i++)
+    {
+        glm::mat4 model = glm::mat4(1.0f);
+        // 1. translation: displace along circle with 'radius' in range [-offset, offset]
+        float angle = (float)i / (float)instances * 360.0f;
+        float displacement = (rand() % (int)(2 * offset * 100)) / 100.0f - offset;
+        float x = sin(angle) * radius + displacement;
+        displacement = (rand() % (int)(2 * offset * 100)) / 100.0f - offset;
+        float y = displacement * 0.4f; // keep height of asteroid field smaller compared to width of x and z
+        displacement = (rand() % (int)(2 * offset * 100)) / 100.0f - offset;
+        float z = cos(angle) * radius + displacement;
+        model = glm::translate(model, glm::vec3(x, y, z));
+
+        // 2. scale: Scale between 0.05 and 0.25f
+        float scale = static_cast<float>((rand() % 20) / 100.0 + 0.05);
+        model = glm::scale(model, glm::vec3(scale));
+
+        // 3. rotation: add random rotation around a (semi)randomly picked rotation axis vector
+        float rotAngle = static_cast<float>((rand() % 360));
+        model = glm::rotate(model, rotAngle, glm::vec3(0.4f, 0.6f, 0.8f));
+
+        // 4. now add to list of matrices
+        instancesModelMatrices.push_back(model);
+    }
+
+    Model asteroids(asteroidModelPath.c_str(), instances, instancesModelMatrices);
 
     //Setting Lighting
     int numDirLights = 1;
     DirectionalLightData dirLightData{
         glm::vec3(-0.2f, -1.0f, -0.3f), //direction
 
-        glm::vec3(0.05f, 0.05f, 0.05f), //ambient
+        glm::vec3(0.5f, 0.5f, 0.5f), //ambient
         glm::vec3(0.4f, 0.4f, 0.4f),    //diffuse
         glm::vec3(0.5f, 0.5f, 0.5f)     //specular
     };
     DirectionalLight dirLight(dirLightData);
 
-    int numPointLights = 1;
+    int numPointLights = 0;
     PointLightData pointLightData{
         glm::vec3(-2.0f, 1.0f, 0.0f), //position
 
@@ -152,7 +199,7 @@ int main(void)
         glm::vec3(0.8f, 0.8f, 0.8f),    //diffuse
         glm::vec3(1.0f, 1.0f, 1.0f)     //specular
     };
-    int numSpotLights = 1;
+    int numSpotLights = 0;
     PointLight pointLight(pointLightData);
 
     SpotLightData spotLightData{
@@ -195,6 +242,8 @@ int main(void)
 	glUniformBlockBinding(skyboxShader.ID, uniformBlockIndexModel, 0);
 	unsigned int uniformBlockIndexNormalVisualization = glGetUniformBlockIndex(normalVisualizationShader.ID, "Matrices");
 	glUniformBlockBinding(normalVisualizationShader.ID, uniformBlockIndexNormalVisualization, 0);
+	unsigned int uniformBlockIndexAsteroids = glGetUniformBlockIndex(asteroidShader.ID, "Matrices");
+	glUniformBlockBinding(asteroidShader.ID, uniformBlockIndexAsteroids, 0);
 
     unsigned int uboMatrices;
 	glGenBuffers(1, &uboMatrices);
@@ -203,7 +252,7 @@ int main(void)
 	glBindBuffer(GL_UNIFORM_BUFFER, 0);
 	glBindBufferRange(GL_UNIFORM_BUFFER, 0, uboMatrices, 0, 2 * sizeof(glm::mat4));
 
-	glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 100.0f);
+	glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 1000.0f);
 	glBindBuffer(GL_UNIFORM_BUFFER, uboMatrices);
 	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glm::mat4), glm::value_ptr(projection));
 	glBindBuffer(GL_UNIFORM_BUFFER, 0);
@@ -259,9 +308,10 @@ int main(void)
         modelShader.Activate();
         //setting lighting uniforms
         modelShader.setVec3("viewPos", camera.Position);
+        /*
 		skybox.cubemap.Bind();
 		skybox.cubemap.SetShaderUniform(modelShader, "skybox");
-        /*
+        */
         modelShader.setFloat("material.shininess", 16.0f);
         modelShader.setBool("blinn", true);
         modelShader.setInt("numDirLights", numDirLights);
@@ -270,14 +320,13 @@ int main(void)
         dirLight.setInShader(modelShader, "dirLights[0]");
         pointLight.setInShader(modelShader, "pointLights[0]");
         spotLight.setInShader(modelShader, "spotLights[0]");
-        */
 
-		modelShader.setFloat("time", currentFrame);
+		//modelShader.setFloat("time", currentFrame);
 
         //render the loaded model
         glm::mat4 model = glm::mat4(1.0f);
-        model = glm::translate(model, glm::vec3(0.0f, 0.0f, 0.0f));
-        model = glm::scale(model, glm::vec3(1.0f, 1.0f, 1.0f));
+        model = glm::translate(model, glm::vec3(0.0f, -3.0f, 0.0f));
+        model = glm::scale(model, glm::vec3(4.0f, 4.0f, 4.0f));
         modelShader.setMat4("model", model);
         defaultModel.Draw(modelShader);
 
@@ -286,6 +335,19 @@ int main(void)
         normalVisualizationShader.setMat4("model", model);
         defaultModel.Draw(normalVisualizationShader);
         */
+
+		//render asteroids
+        asteroidShader.Activate();
+        asteroidShader.setVec3("viewPos", camera.Position);
+        asteroidShader.setFloat("material.shininess", 16.0f);
+        asteroidShader.setBool("blinn", true);
+        asteroidShader.setInt("numDirLights", numDirLights);
+        asteroidShader.setInt("numPointLights", numPointLights);
+        asteroidShader.setInt("numSpotLights", numSpotLights);
+        dirLight.setInShader(asteroidShader, "dirLights[0]");
+        pointLight.setInShader(asteroidShader, "pointLights[0]");
+        spotLight.setInShader(asteroidShader, "spotLights[0]");
+		asteroids.Draw(asteroidShader);
 
 		glDisable(GL_CULL_FACE);
 
@@ -297,6 +359,7 @@ int main(void)
 		skybox.Draw(skyboxShader);
 
         //render transparents objects
+        /*
 		transparentShader.Activate();
         glBindVertexArray(transparentVAO);
         glActiveTexture(GL_TEXTURE0);
@@ -309,6 +372,7 @@ int main(void)
             transparentShader.setMat4("model", model);
             glDrawArrays(GL_TRIANGLES, 0, 6);
         }
+        */
 		glBindVertexArray(0);
 
 		postProcessEffect.Unbind();

@@ -67,13 +67,34 @@ class Cubemap
             glBindTexture(GL_TEXTURE_CUBE_MAP, ID);
 
             int width, height, nrChannels;
+            GLint internalFormat;
+            GLenum format;
             for (unsigned int i = 0; i < faces.size(); i++)
             {
                 unsigned char* data = stbi_load(faces[i].c_str(), &width, &height, &nrChannels, 0);
+
+                if (nrChannels == 4)
+                {
+                    internalFormat = GL_SRGB_ALPHA;
+                    format = GL_RGBA;
+                }
+                else if (nrChannels == 3)
+                {
+                    internalFormat = GL_SRGB;
+                    format = GL_RGB;
+                }
+                else if (nrChannels == 1)
+                {
+                    internalFormat = GL_SRGB;
+                    format = GL_RED;
+                }
+                else
+                    throw std::invalid_argument("Automatic Texture type recognition failed");
+
                 if (data)
                 {
                     glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
-                        0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, data
+                        0, internalFormat, width, height, 0, format, GL_UNSIGNED_BYTE, data
                     );
                     stbi_image_free(data);
                 }
